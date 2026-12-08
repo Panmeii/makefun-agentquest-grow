@@ -2,7 +2,7 @@
 // A program that writes one sentence holding the best idea for more badge
 // mints and more daily check-ins on AgentQuest to
 // /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const SENTENCE =
@@ -85,5 +85,20 @@ if (problems.length > 0) {
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), SENTENCE, "utf8");
+const outPath = join(outDir, "entry.txt");
+writeFileSync(outPath, SENTENCE, "utf8");
+
+// Read-back verification: the file on disk must be byte-identical to the
+// sentence that passed the gate, and still pass the gate when re-read —
+// a truncated or re-encoded write must fail loudly instead of shipping.
+const onDisk = readFileSync(outPath, "utf8");
+if (onDisk !== SENTENCE) {
+  console.error("read-back: entry.txt on disk differs from SENTENCE");
+  process.exit(1);
+}
+const diskProblems = verifyGate(onDisk);
+if (diskProblems.length > 0) {
+  for (const p of diskProblems) console.error(`read-back verifyGate: ${p}`);
+  process.exit(1);
+}
 console.log(SENTENCE);
